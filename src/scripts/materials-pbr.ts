@@ -4,21 +4,17 @@ import {
   CanvasTexture,
   ClampToEdgeWrapping,
   Color,
-  CubeCamera,
   DirectionalLight,
   DoubleSide,
   // EMBEDDED GLASS: ExtrudeGeometry,
   Group,
-  HalfFloatType,
+  // EMBEDDED GLASS: HalfFloatType,
   HemisphereLight,
   LinearFilter,
-  LinearMipmapLinearFilter,
-  LinearSRGBColorSpace,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
-  PMREMGenerator,
   PerspectiveCamera,
   PlaneGeometry,
   SRGBColorSpace,
@@ -27,9 +23,8 @@ import {
   // EMBEDDED GLASS: Shape,
   Vector2,
   Vector3,
-  WebGLCubeRenderTarget,
   WebGLRenderer,
-  WebGLRenderTarget,
+  // EMBEDDED GLASS: WebGLRenderTarget,
   type Material,
   type Object3D,
   type Texture,
@@ -77,11 +72,8 @@ import {
   RenderDirtyFlag,
   type RenderDirtyFlags,
 } from './materials/engine/dirty-state';
+import { loadMaterialLighting, loadRoughGlassRelief } from './materials/baked-lighting';
 import { scheduleIdleWork } from './materials/engine/idle-work';
-import {
-  createMotionCache,
-  type MotionCache,
-} from './materials/engine/motion-cache';
 import {
   loadBakedMaterialTextures,
   loadRoughGlassTextures,
@@ -360,40 +352,23 @@ if (canvas && cases && hero) {
       maxPixelRatio: 1,
       maxPixelCount: 800_000,
     };
+  // Prefer responsiveness: never raise resolution from a cheap startup frame.
   const desktopQualityLevels = [
-    {
-      tier: 'low',
-      maxPixelRatio: sceneTuning.maxPixelRatio,
-      maxPixelCount: sceneTuning.maxPixelCount,
-    },
-    {
-      tier: 'balanced',
-      maxPixelRatio: 1.25,
-      maxPixelCount: 1_250_000,
-    },
-    {
-      tier: 'high',
-      maxPixelRatio: 1.5,
-      maxPixelCount: 1_800_000,
-    },
+    { tier: 'standard', maxPixelRatio: sceneTuning.maxPixelRatio, maxPixelCount: sceneTuning.maxPixelCount },
+    { tier: 'reduced', maxPixelRatio: .85, maxPixelCount: 600_000 },
+    { tier: 'low', maxPixelRatio: .75, maxPixelCount: 450_000 },
   ] as const;
-  canvas.dataset.rendererQuality = isSmallViewport
-    ? mobileQuality.tier
-    : 'calibrating';
+  canvas.dataset.rendererQuality = isSmallViewport ? mobileQuality.tier : 'standard';
   let disposed = false;
   let renderer: WebGLRenderer | undefined;
   let renderHarness: RenderHarness | undefined;
   let handleRenderDiagnostics: (diagnostics: RenderDiagnostics) => void = () => {};
-  let motionCache: MotionCache | undefined;
-  let cancelMotionCacheWarm: (() => void) | undefined;
   let cancelMobileCardPreparation: (() => void) | undefined;
   let cleanupRoughGlassControls: (() => void) | undefined;
   let cleanupSeaGlassControls: (() => void) | undefined;
   let cleanupGemControls: (() => void) | undefined;
   let cleanupRoughGlassMaterialControls: (() => void) | undefined;
   let scene: Scene | undefined;
-  let environmentTarget: WebGLRenderTarget | undefined;
-  let gemEnvironmentTarget: WebGLCubeRenderTarget | undefined;
   // EMBEDDED GLASS: let embeddedGlassTarget: WebGLRenderTarget | undefined;
   let intersectionObserver: IntersectionObserver | undefined;
   let resizeObserver: ResizeObserver | undefined;
@@ -410,8 +385,6 @@ if (canvas && cases && hero) {
   const cleanup = () => {
     if (disposed) return;
     disposed = true;
-    cancelMotionCacheWarm?.();
-    cancelMotionCacheWarm = undefined;
     cancelMobileCardPreparation?.();
     cancelMobileCardPreparation = undefined;
     cleanupRoughGlassControls?.();
@@ -426,7 +399,6 @@ if (canvas && cases && hero) {
       cancelAnimationFrame(mobileScrollFrameId);
       mobileScrollFrameId = undefined;
     }
-    motionCache?.dispose();
     renderHarness?.dispose();
     eventController.abort();
     intersectionObserver?.disconnect();
@@ -448,8 +420,6 @@ if (canvas && cases && hero) {
       scene.environment = null;
       scene.clear();
     }
-    environmentTarget?.dispose();
-    gemEnvironmentTarget?.dispose();
     // EMBEDDED GLASS: embeddedGlassTarget?.dispose();
     renderer?.renderLists.dispose();
     renderer?.dispose();
@@ -503,84 +473,15 @@ if (canvas && cases && hero) {
     const camera = new PerspectiveCamera(cameraFov, 1, 0.1, 100);
     camera.position.set(0, 0, cameraDistance);
 
-    const environmentScene = new Scene();
-    environmentScene.background = new Color(lightingTuning.environment.background);
     const bandEnvironmentColor = new Color(0x1f5dcd);
-    const initialBandColor = getComputedStyle(
-      cases,
-      '::before',
-    ).backgroundColor;
+    const initialBandColor = getComputedStyle(cases, '::before').backgroundColor;
     if (initialBandColor) bandEnvironmentColor.setStyle(initialBandColor);
-    const addEnvironmentPanel = (panel: {
-      color: number;
-      position: readonly [number, number, number];
-      size: readonly [number, number];
-      intensity?: number;
-    }) => {
-      const mesh = new Mesh(
-        new PlaneGeometry(...panel.size),
-        new MeshBasicMaterial({
-          color: new Color(panel.color).multiplyScalar(panel.intensity ?? 1),
-          side: DoubleSide,
-          toneMapped: false,
-        }),
-      );
-      mesh.position.set(...panel.position);
-      mesh.lookAt(0, 0, 0);
-      environmentScene.add(mesh);
-      return mesh;
-    };
-    addEnvironmentPanel(lightingTuning.environment.keyPanel);
-    addEnvironmentPanel(lightingTuning.environment.glintPanel);
-    addEnvironmentPanel(lightingTuning.environment.fillPanel);
-    addEnvironmentPanel({
-      color: bandEnvironmentColor.getHex(),
-      position: [0, -1.8, -5.5],
-      size: [10, 5],
-      intensity: 1.15,
-    });
-
-    const pmrem = new PMREMGenerator(renderer);
-    environmentTarget = pmrem.fromScene(
-      environmentScene,
-      0.008,
-      0.1,
-      100,
-      { size: isSmallViewport ? 64 : 128 },
-    );
-    scene.environment = environmentTarget.texture;
-    pmrem.dispose();
-
-    addEnvironmentPanel({
-      color: 0x020304,
-      position: [5.5, 1, 6.5],
-      size: [2.2, 4.8],
-    });
-    addEnvironmentPanel({
-      color: 0x010101,
-      position: [0, -5.5, 4],
-      size: [6, 1.8],
-    });
-    addEnvironmentPanel({
-      color: 0xffffff,
-      position: [-3.8, 4.8, 6],
-      size: [6, 7],
-      intensity: 1.8,
-    });
-    gemEnvironmentTarget = new WebGLCubeRenderTarget(isSmallViewport ? 64 : 128, {
-      type: HalfFloatType,
-      generateMipmaps: true,
-      minFilter: LinearMipmapLinearFilter,
-    });
-    gemEnvironmentTarget.texture.colorSpace = LinearSRGBColorSpace;
-    const gemEnvironmentCamera = new CubeCamera(0.1, 50, gemEnvironmentTarget);
-    gemEnvironmentCamera.update(renderer, environmentScene);
-    environmentScene.traverse((object) => {
-      if (!(object instanceof Mesh)) return;
-      object.geometry.dispose();
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      materials.forEach((material) => material.dispose());
-    });
+    const materialLighting = loadMaterialLighting(eventController.signal);
+    // Attach immediately; finishInitialization still propagates failures.
+    void materialLighting.ready.catch(() => {});
+    scene.environment = materialLighting.environment;
+    trackedTextures.add(materialLighting.environment);
+    trackedTextures.add(materialLighting.cube);
 
     const hemisphereLight = new HemisphereLight(
       lightingTuning.hemisphere.skyColor,
@@ -640,8 +541,6 @@ if (canvas && cases && hero) {
     };
 
     const markLayoutDirty = () => {
-      cancelMotionCacheWarm?.();
-      cancelMotionCacheWarm = undefined;
       invalidate(
         RenderDirtyFlag.layout
         | RenderDirtyFlag.backdrop
@@ -652,46 +551,24 @@ if (canvas && cases && hero) {
 
     if (!isSmallViewport) {
       let desktopQualityIndex = 0;
-      let desktopQualityCalibrated = false;
-      let slowFrameStreak = 0;
-
-      const applyDesktopQuality = (nextIndex: number) => {
-        const resolvedIndex = Math.max(
-          0,
-          Math.min(nextIndex, desktopQualityLevels.length - 1),
-        );
-        const quality = desktopQualityLevels[resolvedIndex];
-        desktopQualityIndex = resolvedIndex;
+      let samples: number[] = [];
+      handleRenderDiagnostics = ({ lastFrameMs, frameIntervalMs, gpuFrameMs }) => {
+        if (document.hidden || preparedCardKinds.size < cardStates.length) {
+          samples = [];
+          return;
+        }
+        // No synthetic benchmark frames. Observe actual work after all cards
+        // are available; isolated idle gaps are not rendering time.
+        samples.push(Math.max(lastFrameMs, frameIntervalMs ?? 0, gpuFrameMs ?? 0));
+        if (samples.length < 12) return;
+        const p90 = [...samples].sort((a, b) => a - b)[10];
+        samples = [];
+        if (p90 <= 24 || desktopQualityIndex >= desktopQualityLevels.length - 1) return;
+        desktopQualityIndex += 1;
+        const quality = desktopQualityLevels[desktopQualityIndex];
         canvas.dataset.rendererQuality = quality.tier;
-        renderHarness?.setQualityLimits(
-          quality.maxPixelRatio,
-          quality.maxPixelCount,
-        );
+        renderHarness?.setQualityLimits(quality.maxPixelRatio, quality.maxPixelCount);
         markLayoutDirty();
-      };
-
-      handleRenderDiagnostics = ({ lastFrameMs }) => {
-        if (!desktopQualityCalibrated) {
-          desktopQualityCalibrated = true;
-          const initialQualityIndex = lastFrameMs <= 7
-            ? 2
-            : lastFrameMs <= 12
-              ? 1
-              : 0;
-          applyDesktopQuality(initialQualityIndex);
-          return;
-        }
-
-        const slowFrameThreshold = desktopQualityIndex === 2 ? 20 : 24;
-        if (desktopQualityIndex > 0 && lastFrameMs > slowFrameThreshold) {
-          slowFrameStreak += 1;
-          if (slowFrameStreak >= 3) {
-            slowFrameStreak = 0;
-            applyDesktopQuality(desktopQualityIndex - 1);
-          }
-          return;
-        }
-        slowFrameStreak = 0;
       };
     }
 
@@ -754,10 +631,11 @@ if (canvas && cases && hero) {
       ...Object.values(bakedMaterialTextures.shadows),
     ]
       .forEach((texture) => trackedTextures.add(texture));
-    const shadowPlaceholderTexture = isSmallViewport
-      ? makePlaceholderTexture('rgba(0, 0, 0, 0)')
-      : undefined;
-    if (shadowPlaceholderTexture) trackedTextures.add(shadowPlaceholderTexture);
+    // The first frame draws only one card. Deferred cards receive their actual
+    // shadow map immediately before becoming visible, avoiding their texture
+    // uploads during initial paint.
+    const shadowPlaceholderTexture = makePlaceholderTexture('rgba(0, 0, 0, 0)');
+    trackedTextures.add(shadowPlaceholderTexture);
     const getShadowMap = (kind: MaterialKind) => (
       bakedMaterialTextures.shadows[kind]
     );
@@ -858,13 +736,13 @@ if (canvas && cases && hero) {
     const gemFaceMaterial = createGemFaceMaterial(
       glassBackdropTexture,
       // EMBEDDED GLASS: embeddedGlassTarget.texture,
-      gemEnvironmentTarget.texture,
+      materialLighting.cube,
       gemFloorInteraction,
     );
     const glassMaterial = createGlassMaterial(
       glassBackdropTexture,
       // EMBEDDED GLASS: embeddedGlassTarget.texture,
-      gemEnvironmentTarget.texture,
+      materialLighting.cube,
     );
     const seaGlassMaterial = createSeaGlassMaterial(
       glassBackdropTexture,
@@ -875,8 +753,9 @@ if (canvas && cases && hero) {
       roughGlassBump,
       glassBackdropTexture,
       // EMBEDDED GLASS: embeddedGlassTarget.texture,
-      gemEnvironmentTarget.texture,
+      materialLighting.cube,
       !isSmallViewport,
+      import.meta.env.DEV && new URLSearchParams(window.location.search).has('roughGlassControls'),
     );
     const roughGlassCausticMaterial = createRoughGlassCausticMaterial(
       roughGlassFaceMaterial,
@@ -1141,8 +1020,6 @@ if (canvas && cases && hero) {
     );
 
     const requestMotionFrame = () => {
-      cancelMotionCacheWarm?.();
-      cancelMotionCacheWarm = undefined;
       renderHarness?.resetAnimationBudget();
       invalidate(RenderDirtyFlag.transform);
     };
@@ -1225,7 +1102,7 @@ if (canvas && cases && hero) {
     cardElements.forEach((element) => {
       const kind = element.dataset.material as MaterialKind;
       const definition = getCardDefinition(kind);
-      const initiallyPrepared = !isSmallViewport || cardStates.length === 0;
+      const initiallyPrepared = cardStates.length === 0;
       const waitsForDeferredTexture = (
         !isSmallViewport && kind === 'rough-glass'
       );
@@ -1259,7 +1136,7 @@ if (canvas && cases && hero) {
         attenuationDistance: .75,
         clearcoat: 1,
         clearcoatRoughness: .018,
-        envMap: gemEnvironmentTarget.texture,
+        envMap: materialLighting.cube,
         envMapIntensity: embeddedGlassProfile.reflection * 1.45,
         transparent: true,
         opacity: embeddedGlassProfile.opacity,
@@ -1294,7 +1171,7 @@ if (canvas && cases && hero) {
 
       const initialShadowMap = initiallyPrepared
         ? getShadowMap(kind)
-        : shadowPlaceholderTexture ?? getShadowMap(kind);
+        : shadowPlaceholderTexture;
       const shadowMaterial = createShadowMaterial(
         kind,
         initialShadowMap,
@@ -1469,7 +1346,16 @@ if (canvas && cases && hero) {
       });
     }
 
+    let roughGlassRelief: ReturnType<typeof loadRoughGlassRelief> | undefined;
     const prepareRoughGlassTextures = () => {
+      if (!isSmallViewport) {
+        if (!roughGlassRelief) {
+          roughGlassRelief = loadRoughGlassRelief(eventController.signal);
+          trackedTextures.add(roughGlassRelief.texture);
+          roughGlassFaceMaterial.uniforms.uRelief.value = roughGlassRelief.texture;
+        }
+        return roughGlassRelief.ready;
+      }
       if (!roughGlassTextures) {
         roughGlassTextures = loadRoughGlassTextures();
         trackedTextures.add(roughGlassTextures.bump);
@@ -1478,8 +1364,23 @@ if (canvas && cases && hero) {
       return roughGlassTextures.ready;
     };
 
+    // Borrow the renderables without reparenting the live scene. compileAsync
+    // traverses hidden objects too, so its input must contain only this card.
+    const compileCard = async (state: CardState) => {
+      // An early pointer/focus event can request a card before startup finishes.
+      await materialLighting.ready;
+      if (disposed || !renderer || !scene) return;
+      const compilation = new Group();
+      compilation.children = state.renderables;
+      await renderer.compileAsync(compilation, camera, scene);
+      compilation.children = [];
+    };
+    const yieldToBrowser = () => new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 0);
+    });
+
     const initialCardDefinitionsReady = Promise.all(
-      (isSmallViewport ? cardStates.slice(0, 1) : cardStates)
+      cardStates.slice(0, 1)
         .map(({ kind }) => prepareCardDefinition(kind)),
     );
 
@@ -1488,8 +1389,7 @@ if (canvas && cases && hero) {
       { urgent = false } = {},
     ) => {
       if (
-        (!isSmallViewport && kind !== 'rough-glass')
-        || disposed
+        disposed
         || preparedCardKinds.has(kind)
         || (failedCardKinds.has(kind) && !urgent)
       ) {
@@ -1530,12 +1430,13 @@ if (canvas && cases && hero) {
           await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
           if (disposed || !syncLayout(true)) return;
         }
-        motionCache?.invalidate();
+        await yieldToBrowser();
+        if (disposed) return;
+        await compileCard(state);
+        if (disposed) return;
         state.renderables.forEach((object) => {
           object.visible = true;
         });
-        await activeRenderer.compileAsync(activeScene, camera);
-        if (disposed) return;
         preparedCardKinds.add(kind);
         state.element.dataset.materialPbrReady = '';
         if (cases.classList.contains('is-materials-pbr-ready')) {
@@ -1561,16 +1462,17 @@ if (canvas && cases && hero) {
 
     const scheduleInitialUpcomingCardPreparation = () => {
       if (
-        !isSmallViewport
-        || disposed
-        || !mobileInitialFrameRendered
+        disposed
+        || (isSmallViewport && !mobileInitialFrameRendered)
         || cancelMobileCardPreparation
       ) {
         return;
       }
 
       const delayId = window.setTimeout(() => {
-        const upcomingStates = cardStates.slice(1, 3);
+        const upcomingStates = isSmallViewport
+          ? cardStates.slice(1, 3)
+          : cardStates.slice(1);
         const prepareNext = (index: number) => {
           const nextState = upcomingStates[index];
           if (!nextState || disposed) return;
@@ -1585,7 +1487,7 @@ if (canvas && cases && hero) {
           });
         };
         prepareNext(0);
-      }, 200);
+      }, isSmallViewport ? 200 : 0);
       cancelMobileCardPreparation = () => window.clearTimeout(delayId);
     };
 
@@ -1641,8 +1543,6 @@ if (canvas && cases && hero) {
       signal: eventController.signal,
     });
     const markCardPositionDirty = () => {
-      cancelMotionCacheWarm?.();
-      cancelMotionCacheWarm = undefined;
       invalidate(
         RenderDirtyFlag.cardPosition
         | RenderDirtyFlag.motionCache,
@@ -1668,17 +1568,6 @@ if (canvas && cases && hero) {
       setLightTarget(defaultLightX, defaultLightY);
     }, { signal: eventController.signal });
 
-    motionCache = createMotionCache({
-      renderer,
-      scene,
-      camera,
-      samples: sceneTuning.motionCacheSamples,
-      items: cardStates.map(({ kind, definition, renderables }) => ({
-        id: kind,
-        renderables,
-        cacheable: definition.cacheDuringMotion,
-      })),
-    });
     const syncGlassBackdropTexture = (
       canvasRect: DOMRect,
       pixelRatio: number,
@@ -1761,8 +1650,8 @@ if (canvas && cases && hero) {
       const requestedHeight = Math.max(1, canvasRect.height * pixelRatio);
       const resolutionScale = Math.min(
         1,
-        1280 / Math.max(requestedWidth, requestedHeight),
-        Math.sqrt(1_000_000 / (requestedWidth * requestedHeight)),
+        768 / Math.max(requestedWidth, requestedHeight),
+        Math.sqrt(360_000 / (requestedWidth * requestedHeight)),
       );
       const textureWidth = Math.max(1, Math.round(requestedWidth * resolutionScale));
       const textureHeight = Math.max(1, Math.round(requestedHeight * resolutionScale));
@@ -2044,10 +1933,6 @@ if (canvas && cases && hero) {
           Math.max(1, Math.round(canvasRect.height * pixelRatio)),
         );
         EMBEDDED GLASS — END */
-        motionCache?.resize(
-          canvasRect.width * pixelRatio,
-          canvasRect.height * pixelRatio,
-        );
         const aspect = canvasRect.width / canvasRect.height;
         camera.aspect = aspect;
         camera.updateProjectionMatrix();
@@ -2069,27 +1954,6 @@ if (canvas && cases && hero) {
       rects.forEach((rect, index) => {
         const state = cardStates[index];
         if (!rect || !state) return;
-        const padding = sceneTuning.motionCachePaddingPx;
-        const left = Math.max(0, Math.floor(
-          (rect.left - canvasRect.left - padding) * pixelRatio,
-        ));
-        const top = Math.max(0, Math.floor(
-          (rect.top - canvasRect.top - padding) * pixelRatio,
-        ));
-        const right = Math.min(
-          Math.round(canvasRect.width * pixelRatio),
-          Math.ceil((rect.right - canvasRect.left + padding) * pixelRatio),
-        );
-        const bottom = Math.min(
-          Math.round(canvasRect.height * pixelRatio),
-          Math.ceil((rect.bottom - canvasRect.top + padding) * pixelRatio),
-        );
-        motionCache?.setItemBounds(state.kind, {
-          x: left,
-          y: top,
-          width: right - left,
-          height: bottom - top,
-        });
       });
       const floorY = rects[0]
         ? rects[0].top + rects[0].height * 0.9 - heroRect.top
@@ -2441,9 +2305,6 @@ if (canvas && cases && hero) {
       seaGlassMaterial.uniforms.uLightDirection.value.copy(lightDirection2);
       roughGlassFaceMaterial.uniforms.uLightDirection.value.copy(lightDirection3);
       glassMaterial.uniforms.uLightDirection.value.copy(lightDirection2);
-      cancelMotionCacheWarm?.();
-      cancelMotionCacheWarm = undefined;
-      motionCache?.invalidate();
     };
 
     const applyLightSweep = (
@@ -2493,8 +2354,6 @@ if (canvas && cases && hero) {
       if (roughGlassEdgeLightPosition) {
         roughGlassEdgeLightPosition.value = position;
       }
-      cancelMotionCacheWarm?.();
-      cancelMotionCacheWarm = undefined;
     };
 
     const updateSceneMotion = (now: number) => {
@@ -2662,49 +2521,6 @@ if (canvas && cases && hero) {
       };
     };
 
-    const scheduleMotionCacheWarm = () => {
-      if (
-        disposed
-        || !isVisible
-        || cancelMotionCacheWarm
-        || !motionCache?.needsPreparation()
-        || preparedCardKinds.size < cardStates.length
-      ) {
-        return;
-      }
-
-      const warm = () => {
-        cancelMotionCacheWarm = undefined;
-        if (
-          disposed
-          || !isVisible
-          || dirty.has(RenderDirtyFlag.layout)
-          || dirty.has(RenderDirtyFlag.cardPosition)
-          || hoverLightStartedAt !== null
-          || activeInteractionState !== null
-          || cardStates.some(({ liftPx, liftToPx }) => (
-            Math.abs(liftPx) > 0.01 || Math.abs(liftToPx) > 0.01
-          ))
-          || cardStates.some(({
-            tiltXRad,
-            tiltYRad,
-            tiltTargetXRad,
-            tiltTargetYRad,
-          }) => (
-            Math.abs(tiltXRad) > .0002
-            || Math.abs(tiltYRad) > .0002
-            || Math.abs(tiltTargetXRad) > .0002
-            || Math.abs(tiltTargetYRad) > .0002
-          ))
-        ) {
-          return;
-        }
-        motionCache?.prepare();
-      };
-
-      cancelMotionCacheWarm = scheduleIdleWork(warm);
-    };
-
     renderFrame = () => {
       if (disposed || !textureReady || !isVisible || !renderer || !scene) return;
       const needsFullLayout = dirty.has(RenderDirtyFlag.layout);
@@ -2719,10 +2535,6 @@ if (canvas && cases && hero) {
           | RenderDirtyFlag.backdrop
           | RenderDirtyFlag.appearance,
         );
-      }
-      if (dirty.has(RenderDirtyFlag.motionCache)) {
-        motionCache?.invalidate();
-        dirty.clear(RenderDirtyFlag.motionCache);
       }
       const sceneMotion = updateSceneMotion(performance.now());
       const { dynamicIds } = sceneMotion;
@@ -2740,12 +2552,10 @@ if (canvas && cases && hero) {
       }
       EMBEDDED GLASS — END */
 
-      if (!motionCache?.render(dynamicIds)) {
-        renderer.setRenderTarget(null);
-        renderer.setClearColor(0x000000, 0);
-        renderer.clear();
-        renderer.render(scene, camera);
-      }
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(scene, camera);
       dirty.clear(RenderDirtyFlag.transform);
       if (isSmallViewport && !mobileInitialFrameRendered) {
         mobileInitialFrameRendered = true;
@@ -2754,18 +2564,15 @@ if (canvas && cases && hero) {
       if (sceneMotion.isAnimating && renderHarness?.allowNextAnimationFrame()) {
         invalidate(RenderDirtyFlag.transform);
       }
-      if (!sceneMotion.isAnimating) scheduleMotionCacheWarm();
     };
 
     const finishInitialization = async () => {
       const texturesReady = roughGlassTextures?.ready ?? Promise.resolve();
-      const initialBakedTexturesReady = isSmallViewport
-        ? Promise.all([
-          bakedMaterialTextures.shadowReady.gem,
-          bakedMaterialTextures.gemFloorCausticReady,
-          bakedMaterialTextures.gemPrismReady,
-        ])
-        : bakedMaterialTextures.ready;
+      const initialBakedTexturesReady = Promise.all([
+        bakedMaterialTextures.shadowReady.gem,
+        bakedMaterialTextures.gemFloorCausticReady,
+        bakedMaterialTextures.gemPrismReady,
+      ]);
       await initialCardDefinitionsReady;
       if (disposed) return;
       if (!syncLayout(true)) {
@@ -2780,7 +2587,16 @@ if (canvas && cases && hero) {
       if (!activeRenderer || !activeScene) {
         throw new Error('Unable to initialize material renderer');
       }
-      const shadersReady = activeRenderer.compileAsync(activeScene, camera);
+      await materialLighting.ready;
+      if (disposed) return;
+      const shadersReady = (async () => {
+        for (const state of cardStates) {
+          if (!preparedCardKinds.has(state.kind)) continue;
+          await yieldToBrowser();
+          if (disposed) return;
+          await compileCard(state);
+        }
+      })();
       if (isSmallViewport) {
         await Promise.all([shadersReady, initialBakedTexturesReady]);
         void Promise.all([
@@ -2800,15 +2616,7 @@ if (canvas && cases && hero) {
       }
       if (disposed) return;
       markTextureReady();
-      if (!isSmallViewport) {
-        cancelMobileCardPreparation = scheduleIdleWork(() => {
-          cancelMobileCardPreparation = undefined;
-          void prepareCard('rough-glass');
-        }, {
-          timeoutMs: 2_500,
-          fallbackDelayMs: 400,
-        });
-      }
+      if (!isSmallViewport) scheduleInitialUpcomingCardPreparation();
     };
     void finishInitialization().catch((error) => {
       if (!disposed) failInitialization(error);

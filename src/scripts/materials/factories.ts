@@ -145,9 +145,15 @@ export const createRoughGlassFaceMaterial = (
   // EMBEDDED GLASS: embeddedGlassTexture: Texture,
   environmentTexture: CubeTexture,
   enhancedSurface: boolean,
+  proceduralRelief = false,
 ) => new ShaderMaterial({
+  defines: {
+    ...(enhancedSurface ? { ENHANCED_SURFACE: 1 } : {}),
+    ...(proceduralRelief ? { PROCEDURAL_RELIEF: 1 } : {}),
+  },
   uniforms: {
     uBump: { value: roughGlassBump },
+    uRelief: { value: roughGlassBump },
     uBackdrop: { value: backdropTexture },
     // EMBEDDED GLASS: uEmbeddedGlass: { value: embeddedGlassTexture },
     uEnvironment: { value: environmentTexture },
@@ -188,7 +194,9 @@ export const createRoughGlassFaceMaterial = (
 export const createRoughGlassCausticMaterial = (
   surfaceMaterial: ShaderMaterial,
 ) => new ShaderMaterial({
+  defines: { ...surfaceMaterial.defines },
   uniforms: {
+    uRelief: surfaceMaterial.uniforms.uRelief,
     uHammeredStrength: surfaceMaterial.uniforms.uHammeredStrength,
     uWaveScale: surfaceMaterial.uniforms.uWaveScale,
     uWaveRandomness: surfaceMaterial.uniforms.uWaveRandomness,

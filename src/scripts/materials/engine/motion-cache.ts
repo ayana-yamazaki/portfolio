@@ -70,6 +70,18 @@ export const createMotionCache = ({
   let height = 1;
   let cacheDirty = true;
   let cacheReady = false;
+  // Retain the work buffer; recreating it for every warm-up stalls allocation.
+  const scratch = new WebGLRenderTarget(1, 1, {
+    format: RGBAFormat,
+    type: UnsignedByteType,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    depthBuffer: true,
+    stencilBuffer: false,
+  });
+  scratch.texture.colorSpace = SRGBColorSpace;
+  scratch.texture.generateMipmaps = false;
+  scratch.samples = Math.min(samples, renderer.capabilities.maxSamples);
 
   const setVisibility = (visibleIds: Set<string>) => {
     items.forEach((item) => {
@@ -110,6 +122,7 @@ export const createMotionCache = ({
     if (width === resolvedWidth && height === resolvedHeight) return;
     width = resolvedWidth;
     height = resolvedHeight;
+    scratch.setSize(width, height);
     compositeCamera.right = width;
     compositeCamera.top = height;
     compositeCamera.updateProjectionMatrix();
@@ -190,18 +203,10 @@ export const createMotionCache = ({
     if (!cacheDirty && cacheReady) return true;
     if (cachedItems.some(({ id }) => !itemBounds.has(id))) return false;
 
-    disposeLayers();
-    const scratch = new WebGLRenderTarget(width, height, {
-      format: RGBAFormat,
-      type: UnsignedByteType,
-      minFilter: LinearFilter,
-      magFilter: LinearFilter,
-      depthBuffer: true,
-      stencilBuffer: false,
-    });
-    scratch.texture.colorSpace = SRGBColorSpace;
-    scratch.texture.generateMipmaps = false;
-    scratch.samples = Math.min(samples, renderer.capabilities.maxSamples);
+    // One layer per call. The owner yields between calls and can cancel on input.
+    const item = cachedItems.find(({ id }) => !layers.has(id));
+    if (!item) return cacheReady;
+    const bounds = itemBounds.get(item.id)!;
 
     const previousTarget = renderer.getRenderTarget();
     const previousViewport = renderer.getViewport(new Vector4());
@@ -213,21 +218,20 @@ export const createMotionCache = ({
 
     try {
       renderer.autoClear = false;
+      // Render-target scissors use physical pixels; renderer.setScissor()
+      // would apply the canvas DPR a second time.
+      scratch.scissor.set(bounds.x, height - bounds.y - bounds.height, bounds.width, bounds.height);
+      scratch.scissorTest = true;
       renderer.setRenderTarget(scratch);
 
-      cachedItems.forEach((item) => {
-        const bounds = itemBounds.get(item.id);
-        if (!bounds) return;
-        setVisibility(new Set([item.id]));
-        renderer.setRenderTarget(scratch);
-        renderer.setClearColor(0x000000, 0);
-        renderer.clear(true, true, true);
-        renderer.render(scene, camera);
-        createLayer(item.id, bounds, scratch.texture);
-      });
+      setVisibility(new Set([item.id]));
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear(true, true, true);
+      renderer.render(scene, camera);
+      createLayer(item.id, bounds, scratch.texture);
 
-      cacheDirty = false;
       cacheReady = layers.size === cachedItems.length;
+      cacheDirty = !cacheReady;
       return cacheReady;
     } finally {
       showAllItems();
@@ -237,7 +241,6 @@ export const createMotionCache = ({
       renderer.setScissorTest(previousScissorTest);
       renderer.setClearColor(previousClearColor, previousClearAlpha);
       renderer.autoClear = previousAutoClear;
-      scratch.dispose();
     }
   };
 
@@ -271,6 +274,7 @@ export const createMotionCache = ({
   const dispose = () => {
     showAllItems();
     disposeLayers();
+    scratch.dispose();
     compositeScene.clear();
   };
 
