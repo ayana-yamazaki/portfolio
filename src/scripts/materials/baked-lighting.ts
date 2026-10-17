@@ -3,7 +3,7 @@ import {
   LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, RGBAFormat,
 } from 'three';
 import environmentUrl from '../../assets/materials/environment-pmrem.bin.gz?url';
-import cubeUrl from '../../assets/materials/environment-cube.bin.gz?url';
+import cubeUrl from '../../assets/materials/environment-cube.bin.gz?url&no-inline';
 import reliefUrl from '../../assets/materials/rough-glass-relief.bin.gz?url';
 
 const readPixels = async (url: string, signal: AbortSignal) => {
