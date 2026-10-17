@@ -147,7 +147,11 @@ const transparentPixel = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAAC
         }, isSmallViewport ? 120 : 0);
       };
 
-      requestDeferredMaterials();
+      if (isSmallViewport) {
+        requestDeferredMaterials();
+      } else {
+        void loadMaterials();
+      }
 
       const cases = document.querySelector('[data-case-carousel]');
       const loadMaterialsForInteraction = () => void loadMaterials();

@@ -1476,15 +1476,21 @@ if (canvas && cases && hero) {
         const prepareNext = (index: number) => {
           const nextState = upcomingStates[index];
           if (!nextState || disposed) return;
-          cancelMobileCardPreparation = scheduleIdleWork(() => {
+          const prepare = () => {
             cancelMobileCardPreparation = undefined;
             void prepareCard(nextState.kind).finally(() => {
               prepareNext(index + 1);
             });
-          }, {
-            timeoutMs: 3_000,
-            fallbackDelayMs: 400,
-          });
+          };
+          if (isSmallViewport) {
+            cancelMobileCardPreparation = scheduleIdleWork(prepare, {
+              timeoutMs: 3_000,
+              fallbackDelayMs: 400,
+            });
+          } else {
+            const timeoutId = window.setTimeout(prepare, 0);
+            cancelMobileCardPreparation = () => window.clearTimeout(timeoutId);
+          }
         };
         prepareNext(0);
       }, isSmallViewport ? 200 : 0);
