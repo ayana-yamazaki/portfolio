@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   ExtrudeGeometry,
   Float32BufferAttribute,
+  PlaneGeometry,
   Shape,
   ShapeGeometry,
   ShapeUtils,
@@ -339,6 +340,43 @@ export const makeBeveledRoughGlassGeometry = (
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
+  return geometry;
+};
+
+export const makeGlassShadowGeometry = (
+  shadowWidth: number,
+  shadowHeight: number,
+  radius: number,
+) => {
+  // Keep the straight edges and padding of shadow-glass.png in place. Only
+  // the corner regions need to follow the radius of the glass mesh.
+  const slices = (pixels: number, offset: number, length: number, worldSize: number) => {
+    const start = offset / pixels;
+    const end = (offset + length) / pixels;
+    const bakedRadius = 64 / pixels;
+    const liveRadius = worldSize > 0 ? Math.min(radius / worldSize, (end - start) / 2) : 0;
+    return [
+      { uv: 0, position: 0 },
+      { uv: start, position: start },
+      { uv: start + bakedRadius, position: start + liveRadius },
+      { uv: end - bakedRadius, position: end - liveRadius },
+      { uv: end, position: end },
+      { uv: 1, position: 1 },
+    ];
+  };
+  // The contact layer in the 512 × 768 bake is a 384 × 640 rect at (50, 47).
+  const columns = slices(512, 50, 384, shadowWidth);
+  const rows = slices(768, 47, 640, shadowHeight);
+  const geometry = new PlaneGeometry(1, 1, columns.length - 1, rows.length - 1);
+  const position = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  rows.forEach((y, row) => {
+    columns.forEach((x, column) => {
+      const index = row * columns.length + column;
+      position.setXY(index, x.position - .5, .5 - y.position);
+      uv.setXY(index, x.uv, 1 - y.uv);
+    });
+  });
   return geometry;
 };
 

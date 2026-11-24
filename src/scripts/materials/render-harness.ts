@@ -92,8 +92,7 @@ export const createRenderHarness = ({
 
   const resize = (width: number, height: number, devicePixelRatio: number) => {
     const pixelRatio = resolvePixelRatio(width, height, devicePixelRatio);
-    renderer.setPixelRatio(pixelRatio);
-    renderer.setSize(width, height, false);
+    renderer.setDrawingBufferSize(width, height, pixelRatio);
     diagnostics.pixelRatio = pixelRatio;
     diagnostics.pixelCount = Math.round(width * height * pixelRatio * pixelRatio);
     return pixelRatio;

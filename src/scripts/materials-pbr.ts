@@ -55,6 +55,7 @@ import {
 import {
   getRoughGlassChamferSize,
   makeBeveledRoughGlassGeometry,
+  makeGlassShadowGeometry,
   makeRoundedFaceGeometry,
 } from './materials/geometry';
 import {
@@ -314,7 +315,8 @@ if (canvas && cases && hero) {
   canvas.dataset.rendererState = 'initializing';
   delete canvas.dataset.rendererError;
 
-  const isSmallViewport = window.matchMedia('(max-width: 720px)').matches;
+  const smallViewport = window.matchMedia('(max-width: 720px)');
+  const isSmallViewport = smallViewport.matches;
   const performanceNavigator = navigator as Navigator & {
     deviceMemory?: number;
     connection?: {
@@ -358,7 +360,12 @@ if (canvas && cases && hero) {
     { tier: 'reduced', maxPixelRatio: .85, maxPixelCount: 600_000 },
     { tier: 'low', maxPixelRatio: .75, maxPixelCount: 450_000 },
   ] as const;
-  canvas.dataset.rendererQuality = isSmallViewport ? mobileQuality.tier : 'standard';
+  const qualityForViewport = (desktopIndex: number) => {
+    const quality = smallViewport.matches ? mobileQuality : desktopQualityLevels[desktopIndex];
+    return { ...quality, maxPixelCount: Math.min(quality.maxPixelCount, sceneTuning.maxPixelCount) };
+  };
+  const initialQuality = qualityForViewport(0);
+  canvas.dataset.rendererQuality = initialQuality.tier;
   let disposed = false;
   let renderer: WebGLRenderer | undefined;
   let renderHarness: RenderHarness | undefined;
@@ -455,12 +462,8 @@ if (canvas && cases && hero) {
     renderHarness = createRenderHarness({
       canvas,
       renderer,
-      maxPixelRatio: isSmallViewport
-        ? mobileQuality.maxPixelRatio
-        : desktopQualityLevels[0].maxPixelRatio,
-      maxPixelCount: isSmallViewport
-        ? Math.min(mobileQuality.maxPixelCount, sceneTuning.maxPixelCount)
-        : desktopQualityLevels[0].maxPixelCount,
+      maxPixelRatio: initialQuality.maxPixelRatio,
+      maxPixelCount: initialQuality.maxPixelCount,
       maxContinuousFrames: sceneTuning.maxContinuousFrames,
       maxDrawCalls: sceneTuning.maxDrawCalls,
       maxTriangles: sceneTuning.maxTriangles,
@@ -528,6 +531,7 @@ if (canvas && cases && hero) {
     );
     let lastWidth = 0;
     let lastHeight = 0;
+    let lastDevicePixelRatio = 0;
     let lastPixelRatio = 0;
     let lastSignature = '';
     let lastBackdropSignature = '';
@@ -549,28 +553,29 @@ if (canvas && cases && hero) {
       );
     };
 
-    if (!isSmallViewport) {
-      let desktopQualityIndex = 0;
-      let samples: number[] = [];
-      handleRenderDiagnostics = ({ lastFrameMs, frameIntervalMs, gpuFrameMs }) => {
-        if (document.hidden || preparedCardKinds.size < cardStates.length) {
-          samples = [];
-          return;
-        }
-        // No synthetic benchmark frames. Observe actual work after all cards
-        // are available; isolated idle gaps are not rendering time.
-        samples.push(Math.max(lastFrameMs, frameIntervalMs ?? 0, gpuFrameMs ?? 0));
-        if (samples.length < 12) return;
-        const p90 = [...samples].sort((a, b) => a - b)[10];
-        samples = [];
-        if (p90 <= 24 || desktopQualityIndex >= desktopQualityLevels.length - 1) return;
-        desktopQualityIndex += 1;
-        const quality = desktopQualityLevels[desktopQualityIndex];
-        canvas.dataset.rendererQuality = quality.tier;
-        renderHarness?.setQualityLimits(quality.maxPixelRatio, quality.maxPixelCount);
-        markLayoutDirty();
-      };
-    }
+    let desktopQualityIndex = 0;
+    const samples: number[] = [];
+    const setViewportQuality = (desktopIndex: number) => {
+      desktopQualityIndex = desktopIndex;
+      const quality = qualityForViewport(desktopIndex);
+      canvas.dataset.rendererQuality = quality.tier;
+      renderHarness?.setQualityLimits(quality.maxPixelRatio, quality.maxPixelCount);
+    };
+    handleRenderDiagnostics = ({ lastFrameMs, frameIntervalMs, gpuFrameMs }) => {
+      // Only continuous animation frames describe the cost of motion at this size.
+      if (smallViewport.matches || document.hidden || frameIntervalMs === null
+        || preparedCardKinds.size < cardStates.length) {
+        samples.length = 0;
+        return;
+      }
+      samples.push(Math.max(lastFrameMs, frameIntervalMs, gpuFrameMs ?? 0));
+      if (samples.length < 12) return;
+      const p90 = samples.sort((a, b) => a - b)[10];
+      samples.length = 0;
+      if (p90 <= 24 || desktopQualityIndex >= desktopQualityLevels.length - 1) return;
+      setViewportQuality(desktopQualityIndex + 1);
+      markLayoutDirty();
+    };
 
     const revealReadyShadows = () => {
       if (disposed) return;
@@ -721,6 +726,7 @@ if (canvas && cases && hero) {
       const width = Math.max(1, Math.round(glassBackdropCanvas.width * scale));
       const height = Math.max(1, Math.round(glassBackdropCanvas.height * scale));
       if (seaGlassBlurCanvas.width !== width || seaGlassBlurCanvas.height !== height) {
+        seaGlassBlurTexture.dispose();
         seaGlassBlurCanvas.width = width;
         seaGlassBlurCanvas.height = height;
       }
@@ -1663,6 +1669,8 @@ if (canvas && cases && hero) {
       const textureHeight = Math.max(1, Math.round(requestedHeight * resolutionScale));
       const backdropPixelRatio = textureWidth / canvasRect.width;
       if (glassBackdropCanvas.width !== textureWidth || glassBackdropCanvas.height !== textureHeight) {
+        // The next upload needs new GPU storage when the source dimensions change.
+        glassBackdropTexture.dispose();
         glassBackdropCanvas.width = textureWidth;
         glassBackdropCanvas.height = textureHeight;
       }
@@ -1922,17 +1930,22 @@ if (canvas && cases && hero) {
         baseRefraction['rough-glass'] * refractionBoost
       );
       glassMaterial.uniforms.uRefraction.value = baseRefraction.glass * refractionBoost;
+      const devicePixelRatio = window.devicePixelRatio || 1;
+      const viewportChanged = canvasRect.width !== lastWidth
+        || canvasRect.height !== lastHeight
+        || devicePixelRatio !== lastDevicePixelRatio;
+      if (viewportChanged) {
+        samples.length = 0;
+        setViewportQuality(0);
+      }
       const pixelRatio = renderHarness?.resolvePixelRatio(
         canvasRect.width,
         canvasRect.height,
-        window.devicePixelRatio || 1,
+        devicePixelRatio,
       ) ?? 1;
-      const sizeChanged = force
-        || canvasRect.width !== lastWidth
-        || canvasRect.height !== lastHeight
-        || pixelRatio !== lastPixelRatio;
+      const sizeChanged = viewportChanged || pixelRatio !== lastPixelRatio;
       if (sizeChanged) {
-        renderHarness?.resize(canvasRect.width, canvasRect.height, window.devicePixelRatio || 1);
+        renderHarness?.resize(canvasRect.width, canvasRect.height, devicePixelRatio);
         /* EMBEDDED GLASS — BEGIN: resize offscreen target
         embeddedGlassTarget?.setSize(
           Math.max(1, Math.round(canvasRect.width * pixelRatio)),
@@ -1947,6 +1960,7 @@ if (canvas && cases && hero) {
         seaGlassMaterial.uniforms.uCanvasSize.value.set(canvasRect.width, canvasRect.height);
         lastWidth = canvasRect.width;
         lastHeight = canvasRect.height;
+        lastDevicePixelRatio = devicePixelRatio;
         lastPixelRatio = pixelRatio;
       }
 
@@ -2049,6 +2063,14 @@ if (canvas && cases && hero) {
                 radius,
                 shoulderWidth,
               );
+          if (state.kind === 'glass') {
+            state.shadow.geometry.dispose();
+            state.shadow.geometry = makeGlassShadowGeometry(
+              width * glassContactShadowProfile.scale[0],
+              height * glassContactShadowProfile.scale[1],
+              radius,
+            );
+          }
           if (state.surface) {
             state.surface.geometry.dispose();
             state.surface.geometry = !isSmallViewport
