@@ -1,7 +1,7 @@
 const carousels = document.querySelectorAll<HTMLElement>('[data-case-carousel]');
 
 carousels.forEach((carousel) => {
-  const carouselViewport = window.matchMedia('(max-width: 1024px)');
+  const carouselViewport = window.matchMedia('(width < 900px)');
   const stage = carousel.closest<HTMLElement>('.home-hero__cases');
   const cards = Array.from(carousel.querySelectorAll<HTMLElement>('.home-hero__case'));
   const current = stage?.querySelector<HTMLElement>('[data-case-current]');

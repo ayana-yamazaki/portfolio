@@ -315,7 +315,7 @@ if (canvas && cases && hero) {
   canvas.dataset.rendererState = 'initializing';
   delete canvas.dataset.rendererError;
 
-  const smallViewport = window.matchMedia('(max-width: 1024px)');
+  const smallViewport = window.matchMedia('(width < 900px)');
   const isSmallViewport = smallViewport.matches;
   const performanceNavigator = navigator as Navigator & {
     deviceMemory?: number;

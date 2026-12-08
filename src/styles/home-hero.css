@@ -908,7 +908,7 @@ html:lang(ja) .home-hero__case-text {
   }
 }
 
-@media (width > 1024px) {
+@media (min-width: 900px) {
   .home-hero {
     --home-hero-band-height: 47.05%;
     display: grid;
@@ -1307,7 +1307,7 @@ html:lang(ja) .home-hero__case-text {
   }
 }
 
-@media (max-width: 1024px) {
+@media (width < 900px) {
   .home-hero {
     --home-hero-carousel-light-x: 18%;
     --home-hero-mobile-card-width: min(
@@ -1585,7 +1585,7 @@ html:lang(ja) .home-hero__case-text {
   }
 }
 
-@media (720px < width <= 1024px) {
+@media (720px < width < 900px) {
   .home-hero {
     padding-left: 7vw;
     background: #f5f5f5;
@@ -1613,7 +1613,7 @@ html:lang(ja) .home-hero__case-text {
   }
 }
 
-@media (width > 1024px) {
+@media (min-width: 900px) {
   .home-hero__cases {
     --home-hero-stage-width: min(
       88.2vw,
@@ -1631,7 +1631,7 @@ html:lang(ja) .home-hero__case-text {
   }
 }
 
-@media (720px < width <= 1024px) and (hover: hover) and (pointer: fine) {
+@media (720px < width < 900px) and (hover: hover) and (pointer: fine) {
   .home-hero__case[data-material] .home-hero__case-copy,
   .home-hero__case:not([data-material-pbr-ready]) .home-hero__card {
     translate: 0 var(--home-hero-case-lift);
@@ -1639,7 +1639,7 @@ html:lang(ja) .home-hero__case-text {
   }
 }
 
-@media (width > 1024px) and (max-height: 820px) {
+@media (min-width: 900px) and (max-height: 820px) {
   .home-hero__cases {
     padding-top: 0;
     padding-bottom: 20px;
@@ -1661,6 +1661,20 @@ html:lang(ja) .home-hero__case-text {
     margin-top: 32px;
     font-size: 11px;
     line-height: 1.4;
+  }
+}
+
+@media (900px <= width <= 1024px) {
+  .home-hero__case-title,
+  .home-hero__case[data-material] .home-hero__case-title,
+  .home-hero__case-title .home-hero__case-heading--card {
+    font-size: clamp(17px, 1.9vw, 20px);
+  }
+
+  .home-hero__case-card-title,
+  .home-hero__case-description,
+  .home-hero__case-meta {
+    white-space: normal;
   }
 }
 
