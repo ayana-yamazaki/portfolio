@@ -20,7 +20,7 @@ const description = locale === 'en'
 
 <CaseStudyLayout title={title} description={description} locale={locale}>
   <TranslatedContent locale={locale} translations={decideCurrentTranslations}>
-  <CaseStudyHero>
+  <CaseStudyHero class="case-hero--compact">
     <Fragment slot="copy">
       <h1>{headline}</h1>
       <div class="case-prose case-prose--full">
@@ -78,7 +78,7 @@ const description = locale === 'en'
     </section>
 
     <section class="case-section">
-      <div class="case-two-column" data-reveal>
+      <div class="case-two-column roadmap-structure" data-reveal>
         <div class="case-block">
           <header class="case-section-header">
             <p class="section-title">Decision 1 — Roadmap</p>
@@ -423,6 +423,18 @@ const description = locale === 'en'
 </CaseStudyLayout>
 
 <style>
+  @media (width < 1280px) {
+    .case-two-column.roadmap-structure {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 20px;
+    }
+
+    .roadmap-structure > .case-block,
+    .roadmap-structure > .case-figure {
+      max-width: 760px;
+    }
+  }
+
   .case-section h2,
   .case-section h3 {
     line-break: strict;

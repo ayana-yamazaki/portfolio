@@ -273,6 +273,15 @@ html:lang(ja) .case-hero h1, html:lang(ja) .case-section h2 { text-wrap: pretty;
   .case-footer__utility { align-items: flex-start; flex-direction: column; padding: 24px; }
 }
 
+.case-hero--compact {
+  min-height: 0;
+  padding-bottom: 24px;
+}
+
+.case-hero--compact + .case-content > .case-section:first-child {
+  padding-top: clamp(24px, 2.8vw, 40px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal-enabled [data-reveal] { opacity: 1; transform: none; transition: none; }
   .case-footer__image, .case-footer__arrow { transition: none; }

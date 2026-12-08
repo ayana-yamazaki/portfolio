@@ -17,7 +17,7 @@ const caseStudy = getCaseStudy('/build-ai-native', locale);
 
 <CaseStudyLayout title={caseStudy.pageTitle} description={caseStudy.metaDescription} locale={locale}>
   <TranslatedContent locale={locale} translations={buildAiTranslations}>
-  <CaseStudyHero>
+  <CaseStudyHero class="case-hero--compact">
     <Fragment slot="copy">
       <h1>131件の仕様・UX課題を実装前に解き、開発の不確実性を減らす</h1>
       <p class="ai-hero-lead">Claude Codeでプロトタイプを作り、Storybook上で画面と仕様を定義。PdM・エンジニアと触れるものを囲んで検証し、131件の仕様課題とUX改善を実装前に解決した。</p>

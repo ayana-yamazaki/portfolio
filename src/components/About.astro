@@ -17,11 +17,18 @@ const about = getAbout(locale);
     <div class="case-prose case-prose--full">
       {about.description.map((line) => <p>{line}</p>)}
       <p class="about-award">
-        <strong>
-          {locale === 'ja'
-            ? 'GOOD DESIGN AWARD 2025　グッドデザイン金賞 (トップ20)'
-            : 'GOOD DESIGN AWARD 2025 Gold Award (Top 20)'}
-        </strong>
+        <span class="about-award-row">
+          <img src="/images/good-design-award-favicon.ico" width="16" height="16" alt="" />
+          <strong>
+            {locale === 'ja'
+              ? 'GOOD DESIGN AWARD 2025: グッドデザイン金賞 (トップ20)'
+              : 'GOOD DESIGN AWARD 2025: Gold Award (Top 20)'}
+          </strong>
+        </span>
+        <span class="about-award-row">
+          <img src="/images/golden-pin-design-award-favicon.png" width="16" height="16" alt="" />
+          <strong lang="en">Golden Pin Design Award 2026: Best Design of the Year</strong>
+        </span>
       </p>
     </div>
     <ResponsiveImage

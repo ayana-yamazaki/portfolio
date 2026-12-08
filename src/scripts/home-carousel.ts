@@ -1,6 +1,7 @@
 const carousels = document.querySelectorAll<HTMLElement>('[data-case-carousel]');
 
 carousels.forEach((carousel) => {
+  const carouselViewport = window.matchMedia('(max-width: 1024px)');
   const stage = carousel.closest<HTMLElement>('.home-hero__cases');
   const cards = Array.from(carousel.querySelectorAll<HTMLElement>('.home-hero__case'));
   const current = stage?.querySelector<HTMLElement>('[data-case-current]');
@@ -26,10 +27,7 @@ carousels.forEach((carousel) => {
       `${18 + (activeIndex / Math.max(cards.length - 1, 1)) * 64}%`,
     );
 
-    if (
-      previousIndex >= 0
-      && window.matchMedia('(max-width: 720px)').matches
-    ) {
+    if (previousIndex >= 0 && carouselViewport.matches) {
       cards[activeIndex].dispatchEvent(new CustomEvent('case-carousel-activate'));
       [activeIndex + 1, activeIndex + 2].forEach((index) => {
         cards[index]?.dispatchEvent(new CustomEvent('case-carousel-prepare'));
@@ -59,12 +57,17 @@ carousels.forEach((carousel) => {
 
   carousel.addEventListener('scroll', requestUpdate, { passive: true });
   carousel.addEventListener('keydown', (event) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (!carouselViewport.matches || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
     event.preventDefault();
     const direction = event.key === 'ArrowRight' ? 1 : -1;
-    const nextIndex = Math.min(cards.length - 1, Math.max(0, activeIndex + direction));
-    cards[nextIndex]?.dispatchEvent(new CustomEvent('case-carousel-prepare'));
-    cards[nextIndex]?.scrollIntoView({
+    const focusedIndex = cards.findIndex((card) => card === document.activeElement);
+    const fromIndex = focusedIndex < 0 ? activeIndex : focusedIndex;
+    const nextIndex = Math.min(cards.length - 1, Math.max(0, fromIndex + direction));
+    const nextCard = cards[nextIndex];
+    if (!nextCard) return;
+    nextCard.dispatchEvent(new CustomEvent('case-carousel-prepare'));
+    nextCard.focus({ preventScroll: true });
+    nextCard.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'auto'
         : 'smooth',

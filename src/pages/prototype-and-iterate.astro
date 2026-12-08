@@ -17,7 +17,7 @@ const caseStudy = getCaseStudy('/prototype-and-iterate', locale);
 
 <CaseStudyLayout title={caseStudy.pageTitle} description={caseStudy.metaDescription} locale={locale}>
   <TranslatedContent locale={locale} translations={prototypeTranslations}>
-  <CaseStudyHero class="case-hero--wide-copy">
+  <CaseStudyHero class="case-hero--wide-copy case-hero--compact">
     <Fragment slot="copy">
       <h1>入力を紙より24％速くし、デジタル導入の条件を満たす</h1>
       <p>最大192項目を5分以内に入力する、歯周病検査のタブレットUIを設計した。「紙より速いこと」を導入条件とし、プロトタイプを作るたびに歯科医師と検証。実際に入力を担う歯科衛生士の評価も反映しながら、手と視線の移動を削り、紙と比べて検査速度を24％向上させた。</p>
@@ -94,10 +94,10 @@ const caseStudy = getCaseStudy('/prototype-and-iterate', locale);
       <div class="prototype-iterations" data-reveal>
         <article><p class="case-label">Version 1</p><h3>「次へ」を押す</h3><p>数値を選択した後、「次へ」を押して入力を確定する案。1回の操作に約0.5秒かかり、192項目では90秒以上のロスになるため不採用とした。</p><figure class="case-figure"><ResponsiveImage wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-v1" widths={[480, 960, 1440]} width={1440} height={400} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="数値選択後に次へボタンを押す入力UI" /></figure></article>
         <article><p class="case-label">Version 2</p><h3>3点をまとめて入力する</h3><p>3点を入力してから、まとめて次へ進む案。指の移動が増え、目的のボタンを探すために画面を見続ける必要があることが分かり、不採用とした。</p><figure class="case-figure"><ResponsiveImage wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-v2" widths={[480, 960, 1440]} width={1445} height={407} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="3点をまとめて入力するUI" /></figure></article>
-        <article><p class="case-label">Version 3</p><h3>入力後、自動で次へ送る</h3><p>数値を入力すると、自動で次の項目へ移動する方式へ変更した。「次へ」の操作がなくなり、歯科衛生士からも高く評価されたため採用した。</p><figure class="case-figure"><ResponsiveImage wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-v3" widths={[480, 960, 1440]} width={1440} height={800} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="数値入力後に自動で次の項目へ移動するUI" /></figure></article>
-        <article><p class="case-label">Version 4</p><h3>指の位置を固定する</h3><p>数値ボタンをテンキーのように配置。指を同じ位置に置いたまま、リズムを止めずに連続入力できる形へ変更した。</p><figure class="case-figure"><ResponsiveImage wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-v4" widths={[480, 960, 1440]} width={1440} height={800} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="指を固定したまま連続入力する操作イメージ" /></figure></article>
-        <article><p class="case-label">Version 5</p><h3>ボタンを96pxまで調整する</h3><p>人差し指から薬指を自然に置けるサイズを検討し、ボタンを96pxに調整した。指の移動量を抑えながら、押し間違いを防げる大きさを探った。</p><figure class="case-figure"><ResponsiveImage wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-v5" widths={[480, 960, 1440]} width={1440} height={640} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="入力ボタンのサイズ比較" /></figure></article>
-        <article><p class="case-label">Final</p><h3>使用頻度から、ボタンの強弱を決める</h3><p>使用頻度が低く、異常値でもある数値のボタンを小さくすることで、誤タップを抑えた。歯周病リスクとなる4mm以上には警戒色を使用し、入力時に識別できるようにした。</p><figure class="case-figure"><ResponsiveImage wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-final" widths={[480, 960, 1218]} width={1218} height={1307} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="使用頻度と異常値に応じて強弱を付けた最終入力UI" /></figure></article>
+        <article><p class="case-label">Version 3</p><h3>入力後、自動で次へ送る</h3><p>数値を入力すると、自動で次の項目へ移動する方式へ変更した。「次へ」の操作がなくなり、歯科衛生士からも高く評価されたため採用した。</p><figure class="case-figure"><ResponsiveImage class="prototype-input-comparison prototype-input-compact" wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-v3" widths={[480, 960, 1440]} width={1440} height={800} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="数値入力後に自動で次の項目へ移動するUI" /></figure></article>
+        <article><p class="case-label">Version 4</p><h3>指の位置を固定する</h3><p>数値ボタンをテンキーのように配置。指を同じ位置に置いたまま、リズムを止めずに連続入力できる形へ変更した。</p><figure class="case-figure"><ResponsiveImage class="prototype-input-comparison prototype-input-compact" wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-v4" widths={[480, 960, 1440]} width={1440} height={800} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="指を固定したまま連続入力する操作イメージ" /></figure></article>
+        <article><p class="case-label">Version 5</p><h3>ボタンを96pxまで調整する</h3><p>人差し指から薬指を自然に置けるサイズを検討し、ボタンを96pxに調整した。指の移動量を抑えながら、押し間違いを防げる大きさを探った。</p><figure class="case-figure"><ResponsiveImage class="prototype-input-comparison prototype-input-compact" wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-v5" widths={[480, 960, 1440]} width={1440} height={640} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="入力ボタンのサイズ比較" /></figure></article>
+        <article><p class="case-label">Final</p><h3>使用頻度から、ボタンの強弱を決める</h3><p>使用頻度が低く、異常値でもある数値のボタンを小さくすることで、誤タップを抑えた。歯周病リスクとなる4mm以上には警戒色を使用し、入力時に識別できるようにした。</p><figure class="case-figure"><ResponsiveImage class="prototype-input-comparison" wrapperClass="prototype-responsive-image" base="/images/optimized/medical-input-final" widths={[480, 960, 1218]} width={1218} height={1307} sizes="(max-width: 720px) calc(100vw - 84px), 42vw" alt="使用頻度と異常値に応じて強弱を付けた最終入力UI" /></figure></article>
       </div>
     </section>
 
@@ -217,7 +217,12 @@ const caseStudy = getCaseStudy('/prototype-and-iterate', locale);
   .prototype-iterations .case-figure { display: flex; width: 100%; justify-content: center; margin-top: auto; }
   .prototype-iterations :global(.prototype-responsive-image),
   .prototype-feedback-list :global(.prototype-responsive-image) { display: flex; justify-content: center; }
+  .prototype-iterations .case-figure :global(img.prototype-input-comparison),
   .prototype-iterations .case-figure img { display: block; width: auto; max-width: 100%; height: auto; max-height: 280px; }
+  .prototype-iterations .case-figure :global(img.prototype-input-compact) {
+    max-width: min(100%, 420px);
+    max-height: 240px;
+  }
   .prototype-feedback-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--divider-color); }
   .prototype-feedback-list article { display: flex; flex-direction: column; gap: 16px; padding: clamp(20px, 2.5vw, 32px); background: #fff; }
   .prototype-feedback-list article:nth-child(odd):not(:nth-child(5)) { border-right: 1px solid var(--divider-color); }
@@ -284,6 +289,7 @@ const caseStudy = getCaseStudy('/prototype-and-iterate', locale);
     .prototype-iterations h3, .prototype-feedback-list h3 { font-size: 20px; }
     .prototype-iterations article > p:last-of-type,
     .prototype-feedback-list article > p:not(.case-label) { font-size: 14px; }
+    .prototype-iterations .case-figure :global(img.prototype-input-comparison),
     .prototype-iterations .case-figure img,
     .prototype-feedback-list .case-figure img { max-height: 220px; }
     .prototype-iterations .case-figure { flex: 1; align-items: center; margin-top: 0; }

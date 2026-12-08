@@ -130,7 +130,7 @@ const transparentPixel = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAAC
         return materialsPromise;
       };
 
-      const isSmallViewport = window.matchMedia('(max-width: 720px)').matches;
+      const isSmallViewport = window.matchMedia('(max-width: 1024px)').matches;
       const requestDeferredMaterials = () => {
         window.setTimeout(() => {
           if ('requestIdleCallback' in window) {
@@ -220,13 +220,13 @@ const transparentPixel = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAAC
         <div class="home-hero__cases" aria-label="Case studies">
           <picture>
             <source
-              media="(min-width: 721px)"
+              media="(width > 1024px)"
               srcset="/images/optimized/nanakamado-960.avif 960w, /images/optimized/nanakamado-1600.avif 1600w, /images/optimized/nanakamado-2400.avif 2400w"
               sizes="100vw"
               type="image/avif"
             />
             <source
-              media="(min-width: 721px)"
+              media="(width > 1024px)"
               srcset="/images/optimized/nanakamado-960.webp 960w, /images/optimized/nanakamado-1600.webp 1600w, /images/optimized/nanakamado-2400.webp 2400w"
               sizes="100vw"
               type="image/webp"

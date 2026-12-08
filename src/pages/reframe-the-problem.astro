@@ -24,7 +24,7 @@ const caseStudy = getCaseStudy('/reframe-the-problem', locale);
 
 <CaseStudyLayout title={caseStudy.pageTitle} description={caseStudy.metaDescription} locale={locale}>
   <TranslatedContent locale={locale} translations={reframeTranslations}>
-      <CaseStudyHero>
+      <CaseStudyHero class="case-hero--compact">
         <Fragment slot="copy">
           <h1>全員参加を生む体験を設計し、全国200社規模の導入へ</h1>
           <p>シードスタートアップの一人目プロダクトデザイナーとして、現場調査からUX・UIまでを担当。車両のUSBに端末を挿すだけで、全員のデータが集まる体験を設計した。</p>
@@ -55,14 +55,18 @@ const caseStudy = getCaseStudy('/reframe-the-problem', locale);
         </Fragment>
 
         <Fragment slot="details">
-          <div class="case-key-facts case-key-facts--four" aria-label="レポサクの主な成果">
+          <div class="case-key-facts case-key-facts--four reposaku-hero-facts" aria-label="レポサクの主な成果">
             <div><small>無線連絡</small><strong>84%</strong><span>削減</span></div>
             <div><small>作業効率</small><strong>18%</strong><span>向上</span></div>
             <div><small>導入</small><strong>200</strong><span>社規模</span></div>
             <div class="reposaku-award-fact-cell">
               <div class="reposaku-award-fact" aria-label="GOOD DESIGN AWARD 2025 グッドデザイン金賞">
                 <span class="reposaku-award-fact-en">GOOD DESIGN AWARD 2025</span>
-                <span class="reposaku-award-fact-ja">グッドデザイン金賞</span>
+                <span class="reposaku-award-fact-prize">グッドデザイン金賞</span>
+              </div>
+              <div class="reposaku-award-fact reposaku-award-fact--golden-pin" lang="en">
+                <span class="reposaku-award-fact-en">Golden Pin Design Award 2026</span>
+                <span class="reposaku-award-fact-prize">Best Design of the Year</span>
               </div>
             </div>
           </div>
@@ -237,6 +241,10 @@ const caseStudy = getCaseStudy('/reframe-the-problem', locale);
 </CaseStudyLayout>
 
 <style>
+  .case-key-facts > .reposaku-award-fact-cell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .reposaku-award-fact {
     grid-column: 1 / -1;
     align-self: center;
@@ -245,7 +253,7 @@ const caseStudy = getCaseStudy('/reframe-the-problem', locale);
   }
 
   .reposaku-award-fact-en,
-  .reposaku-award-fact-ja {
+  .reposaku-award-fact-prize {
     display: block;
     white-space: nowrap;
   }
@@ -258,14 +266,41 @@ const caseStudy = getCaseStudy('/reframe-the-problem', locale);
     letter-spacing: .045em;
   }
 
-  .case-key-facts .reposaku-award-fact-ja {
+  .case-key-facts .reposaku-award-fact-prize {
     margin-top: .22em;
     color: #ed3939;
     font-family: var(--heading-font);
-    font-size: clamp(22px, 2.1vw, 32px);
+    font-size: clamp(18px, 1.75vw, 26px);
     font-weight: 700;
     line-height: 1.08;
     letter-spacing: -.075em;
+  }
+
+  .reposaku-award-fact--golden-pin {
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .case-key-facts .reposaku-award-fact--golden-pin .reposaku-award-fact-en {
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  .case-key-facts .reposaku-award-fact--golden-pin .reposaku-award-fact-prize {
+    color: inherit;
+    font-size: clamp(16px, 1.4vw, 20px);
+    white-space: normal;
+    letter-spacing: -.02em;
+  }
+
+  @media (width > 1024px) {
+    .case-key-facts.reposaku-hero-facts {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(28%, max-content);
+    }
+
+    .case-key-facts .reposaku-award-fact--golden-pin .reposaku-award-fact-en {
+      white-space: nowrap;
+    }
   }
 
   .reposaku-impact {
@@ -556,7 +591,7 @@ const caseStudy = getCaseStudy('/reframe-the-problem', locale);
     }
 
     .reposaku-award-fact-en,
-    .reposaku-award-fact-ja {
+    .reposaku-award-fact-prize {
       overflow-wrap: anywhere;
       white-space: normal;
     }

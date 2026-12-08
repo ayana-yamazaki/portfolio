@@ -315,7 +315,7 @@ if (canvas && cases && hero) {
   canvas.dataset.rendererState = 'initializing';
   delete canvas.dataset.rendererError;
 
-  const smallViewport = window.matchMedia('(max-width: 720px)');
+  const smallViewport = window.matchMedia('(max-width: 1024px)');
   const isSmallViewport = smallViewport.matches;
   const performanceNavigator = navigator as Navigator & {
     deviceMemory?: number;
@@ -1005,6 +1005,7 @@ if (canvas && cases && hero) {
     const defaultLightY = (lightingTuning.key.position[1] - 7.4) / 2.6;
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const hoverQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const phoneViewport = window.matchMedia('(max-width: 720px)');
     let settleLightPosition = 0;
     let settleLightStrength = 0;
     let settleLightTarget: MaterialKind | 'all' | null = null;
@@ -1084,18 +1085,16 @@ if (canvas && cases && hero) {
     };
 
     const updateLiftTarget = (state: CardState) => {
-      if (isSmallViewport) {
+      if (phoneViewport.matches) {
         state.liftPx = 0;
         state.liftFromPx = 0;
         state.liftToPx = 0;
         return;
       }
-      const isActive = (
-        state.hovered
-        || state.pressed
-        || state.keyboardFocused
-      ) && !reducedMotionQuery.matches;
-      const nextLift = isActive ? cardLiftPx : 0;
+      const isActive = smallViewport.matches
+        ? hoverQuery.matches && state.hovered
+        : state.hovered || state.pressed || state.keyboardFocused;
+      const nextLift = isActive && !reducedMotionQuery.matches ? cardLiftPx : 0;
       if (nextLift === state.liftToPx) return;
       state.liftFromPx = state.liftPx;
       state.liftToPx = nextLift;
@@ -1502,6 +1501,11 @@ if (canvas && cases && hero) {
       }, isSmallViewport ? 200 : 0);
       cancelMobileCardPreparation = () => window.clearTimeout(delayId);
     };
+
+    phoneViewport.addEventListener('change', () => {
+      cardStates.forEach(updateLiftTarget);
+      markLayoutDirty();
+    }, { signal: eventController.signal });
 
     cardStates.forEach((state) => {
       const prepare = () => {
@@ -1923,7 +1927,7 @@ if (canvas && cases && hero) {
       const canvasRect = canvas.getBoundingClientRect();
       const heroRect = hero.getBoundingClientRect();
       if (!canvasRect.width || !canvasRect.height) return false;
-      const refractionBoost = window.innerWidth > 720 ? 1.16 : 1;
+      const refractionBoost = smallViewport.matches ? 1 : 1.16;
       gemFaceMaterial.uniforms.uRefraction.value = baseRefraction.gem * .75;
       seaGlassMaterial.uniforms.uRefraction.value = baseRefraction['sea-glass'] * refractionBoost;
       roughGlassFaceMaterial.uniforms.uRefractionStrength.value = (
