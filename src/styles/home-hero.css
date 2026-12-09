@@ -200,7 +200,7 @@ body:has(.home-main) {
   bottom: 50%;
   left: 50%;
   width: calc(100vw - clamp(24px, 7vw, 112px));
-  border-radius: 70px;
+  border-radius: 17.5px;
   corner-shape: squircle;
   /* background:
     radial-gradient(
@@ -243,7 +243,7 @@ body:has(.home-main) {
   width: calc(100vw - clamp(24px, 7vw, 112px));
   height: calc(50% + var(--blue-band-overhang));
   max-width: none;
-  border-radius: 70px;
+  border-radius: 17.5px;
   corner-shape: squircle;
   object-fit: cover;
   object-position: left 45%;
@@ -935,6 +935,7 @@ html:lang(ja) .home-hero__case-text {
     --home-hero-stage-height: calc(var(--home-hero-stage-width) * .2631579);
     --home-hero-band-stage-height: calc(var(--home-hero-stage-height) * .8 - 24px);
     --home-hero-band-stage-top: calc(var(--home-hero-stage-height) * .005 + 30px);
+    --home-hero-band-radius: clamp(8px, .8vw, 14px);
     box-sizing: border-box;
     flex: none;
     grid-row: 3;
@@ -973,7 +974,7 @@ html:lang(ja) .home-hero__case-text {
     left: 50%;
     width: var(--home-hero-stage-width);
     height: var(--home-hero-band-stage-height);
-    border-radius: clamp(32px, 3.2vw, 56px);
+    border-radius: var(--home-hero-band-radius);
     background:
       linear-gradient(
         180deg,
@@ -997,7 +998,7 @@ html:lang(ja) .home-hero__case-text {
     left: 50%;
     width: var(--home-hero-stage-width);
     height: var(--home-hero-band-stage-height);
-    border-radius: clamp(32px, 3.2vw, 56px);
+    border-radius: var(--home-hero-band-radius);
     corner-shape: squircle;
     background:
       radial-gradient(
@@ -1021,8 +1022,8 @@ html:lang(ja) .home-hero__case-text {
     width: var(--home-hero-stage-width);
     height: var(--home-hero-band-stage-height);
     overflow: hidden;
-    border-radius: clamp(32px, 3.2vw, 56px);
-    clip-path: inset(0 round clamp(32px, 3.2vw, 56px));
+    border-radius: var(--home-hero-band-radius);
+    clip-path: inset(0 round var(--home-hero-band-radius));
     transform: translate(-50%, 10px);
     pointer-events: none;
   }
@@ -1356,7 +1357,7 @@ html:lang(ja) .home-hero__case-text {
     left: 48px;
     width: calc(100% - 48px);
     height: auto;
-    border-radius: 84px 0 0;
+    border-radius: 21px 0 0;
   }
 
   .home-hero__cases::after {
@@ -1582,6 +1583,12 @@ html:lang(ja) .home-hero__case-text {
   .home-hero__case[data-material='rough-glass'] .home-hero__case-title,
   .home-hero__case[data-material='glass'] .home-hero__case-title {
     font-size: clamp(32px, 9.5vw, 44px);
+  }
+}
+
+@media (max-width: 720px) {
+  .home-hero__cases::before {
+    border-radius: 84px 0 0;
   }
 }
 
